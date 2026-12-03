@@ -1,4 +1,5 @@
 import json
+import time
 import uuid
 from typing import Optional
 
@@ -111,29 +112,43 @@ def call_structured_llm(
         )
 
     if settings.ai_provider == "gemini":
-        try:
-            from google import genai
-            from google.genai import types
+        from google import genai
+        from google.genai import types
 
-            client = genai.Client(api_key=settings.gemini_api_key)
-            response = client.models.generate_content(
-                model=settings.gemini_model,
-                contents=prompt,
-                config=types.GenerateContentConfig(
-                    system_instruction=SYSTEM_INSTRUCTION,
-                    response_mime_type="application/json",
-                    response_json_schema=schema_model.model_json_schema(),
-                    temperature=0.1,
-                ),
-            )
-            raw_text = (response.text or "").strip()
-            if not raw_text:
-                raise AIServiceUnavailableError("Gemini API returned an empty response.")
-            return json.loads(raw_text)
-        except AIServiceUnavailableError:
-            raise
-        except Exception as exc:
-            raise AIServiceUnavailableError(f"Gemini API request failed: {exc}") from exc
+        client = genai.Client(api_key=settings.gemini_api_key)
+        candidate_models = [settings.gemini_model]
+        if settings.gemini_model != "gemini-3.5-flash-lite":
+            candidate_models.append("gemini-3.5-flash-lite")
+
+        last_exc: Exception | None = None
+        for model_name in candidate_models:
+            for attempt in range(2):
+                try:
+                    response = client.models.generate_content(
+                        model=model_name,
+                        contents=prompt,
+                        config=types.GenerateContentConfig(
+                            system_instruction=SYSTEM_INSTRUCTION,
+                            response_mime_type="application/json",
+                            response_json_schema=schema_model.model_json_schema(),
+                            temperature=0.1,
+                        ),
+                    )
+                    raw_text = (response.text or "").strip()
+                    if not raw_text:
+                        raise AIServiceUnavailableError("Gemini API returned an empty response.")
+                    return json.loads(raw_text)
+                except AIServiceUnavailableError:
+                    raise
+                except Exception as exc:
+                    last_exc = exc
+                    msg = str(exc)
+                    if "503" in msg or "UNAVAILABLE" in msg:
+                        time.sleep(2 * (attempt + 1))
+                        continue
+                    raise AIServiceUnavailableError(f"Gemini API request failed: {exc}") from exc
+
+        raise AIServiceUnavailableError(f"Gemini API request failed: {last_exc}") from last_exc
 
     # OpenAI-compatible provider
     url = settings.openai_base_url.rstrip("/") + "/chat/completions"
