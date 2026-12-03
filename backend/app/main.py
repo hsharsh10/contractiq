@@ -26,6 +26,16 @@ app.include_router(reports.router)
 app.include_router(dashboard.router)
 
 
+@app.get("/")
+def root():
+    return {
+        "service": "Contract IQ API",
+        "status": "running",
+        "health": "/api/health",
+        "docs": "/docs",
+    }
+
+
 @app.get("/api/health")
 def health_check(cfg: Settings = Depends(get_settings)):
     return {
