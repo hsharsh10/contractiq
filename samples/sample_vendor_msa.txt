@@ -1,0 +1,28 @@
+MASTER SERVICES AGREEMENT
+
+This Master Services Agreement ("Agreement") is entered into as of January 15, 2026 ("Effective Date"), by and between Apex Cloud Solutions Inc., a Delaware corporation ("Vendor"), and Northstar Logistics Corp., a California corporation ("Customer").
+
+1. SCOPE OF SERVICES AND TERM
+1.1 Services. Vendor shall provide cloud analytics platform services ("Services") to Customer.
+1.2 Term and Automatic Renewal. This Agreement shall remain in effect for an initial term of twelve (12) months from the Effective Date ("Initial Term"). Thereafter, this Agreement shall automatically renew for successive twelve (12) month periods unless Customer provides written notice of non-renewal at least ninety (90) days prior to the end of the then-current term.
+
+2. FEES AND PAYMENT TERMS
+2.1 Fees. Customer shall pay Vendor an annual subscription fee of $180,000 USD, invoiced annually in advance.
+2.2 Payment Terms and Late Penalties. All invoices are due within fifteen (15) days of the invoice date. Any overdue amounts shall accrue interest at the rate of 3.5% per month, and Vendor may immediately suspend Services without prior notice if any invoice is more than five (5) days past due.
+
+3. TERMINATION
+3.1 Termination by Vendor. Vendor may terminate this Agreement for convenience at any time upon fifteen (15) days' prior written notice to Customer, without refund of any prepaid annual fees.
+3.2 Termination by Customer. Customer may not terminate this Agreement for convenience during the Initial Term or any Renewal Term. Customer may terminate for cause only if Vendor fails to cure a material breach within ninety (90) days after written notice.
+
+4. LIMITATION OF LIABILITY
+4.1 Customer Liability. Customer's liability for breach of payment obligations, confidentiality, or intellectual property rights shall be unlimited.
+4.2 Vendor Liability. In no event shall Vendor's aggregate liability arising out of or related to this Agreement exceed $1,000 USD, regardless of the form of action.
+
+5. INDEMNIFICATION
+Customer shall defend, indemnify, and hold harmless Vendor from and against any and all third-party claims, damages, liabilities, and legal fees arising out of Customer's use of the Services. Vendor provides no indemnification to Customer, including for intellectual property infringement.
+
+6. INTELLECTUAL PROPERTY
+All deliverables, customizations, feedback, and derivative works created during the performance of the Services, even if funded by Customer, shall be the sole and exclusive property of Vendor.
+
+7. GOVERNING LAW AND DISPUTE RESOLUTION
+This Agreement shall be governed by the laws of the State of Delaware. Any dispute arising out of this Agreement shall be resolved in the courts of New Castle County, Delaware, or at Vendor's sole election, by binding arbitration.
