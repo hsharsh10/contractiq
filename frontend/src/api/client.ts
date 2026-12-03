@@ -6,7 +6,8 @@ import type {
   HealthStatus,
 } from '../types/contract';
 
-const API_BASE = '/api';
+const API_ORIGIN = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/+$/, '') ?? '';
+const API_BASE = `${API_ORIGIN}/api`;
 
 async function handleResponse<T>(res: Response): Promise<T> {
   if (!res.ok) {
