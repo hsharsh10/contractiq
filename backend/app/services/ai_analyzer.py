@@ -3,7 +3,6 @@ import time
 import uuid
 from typing import Optional
 
-import httpx
 from pydantic import BaseModel, Field
 
 from app.config import Settings
@@ -104,80 +103,54 @@ def call_structured_llm(
     schema_model: type[BaseModel],
     settings: Settings,
 ) -> dict:
-    """Call the configured AI provider and return parsed JSON matching schema_model."""
+    """Call Gemini (`gemini-4-hydrogen` with resilient fallback on 503 spikes) and return parsed JSON."""
     if not settings.is_ai_configured:
         raise AIServiceUnavailableError(
-            f"AI provider '{settings.ai_provider}' is not configured. "
-            "Set GEMINI_API_KEY (or OPENAI_API_KEY) in backend/.env to enable contract analysis."
+            "Gemini API is not configured. Set GEMINI_API_KEY in your environment variables to enable contract analysis."
         )
 
-    if settings.ai_provider == "gemini":
-        from google import genai
-        from google.genai import types
+    from google import genai
+    from google.genai import types
 
-        client = genai.Client(api_key=settings.gemini_api_key)
-        candidate_models = [settings.gemini_model]
-        if settings.gemini_model != "gemini-3.5-flash-lite":
-            candidate_models.append("gemini-3.5-flash-lite")
+    client = genai.Client(api_key=settings.gemini_api_key)
+    fallback_chain = [
+        settings.gemini_model,
+        "gemini-4-argon",
+        "gemini-3.5-flash-lite",
+        "gemini-3.1-flash-lite",
+    ]
+    # Deduplicate while preserving order
+    candidate_models = list(dict.fromkeys(m for m in fallback_chain if m))
 
-        last_exc: Exception | None = None
-        for model_name in candidate_models:
-            for attempt in range(2):
-                try:
-                    response = client.models.generate_content(
-                        model=model_name,
-                        contents=prompt,
-                        config=types.GenerateContentConfig(
-                            system_instruction=SYSTEM_INSTRUCTION,
-                            response_mime_type="application/json",
-                            response_json_schema=schema_model.model_json_schema(),
-                            temperature=0.1,
-                        ),
-                    )
-                    raw_text = (response.text or "").strip()
-                    if not raw_text:
-                        raise AIServiceUnavailableError("Gemini API returned an empty response.")
-                    return json.loads(raw_text)
-                except AIServiceUnavailableError:
-                    raise
-                except Exception as exc:
-                    last_exc = exc
-                    msg = str(exc)
-                    if "503" in msg or "UNAVAILABLE" in msg:
-                        time.sleep(2 * (attempt + 1))
-                        continue
-                    raise AIServiceUnavailableError(f"Gemini API request failed: {exc}") from exc
+    last_exc: Exception | None = None
+    for model_name in candidate_models:
+        for attempt in range(2):
+            try:
+                response = client.models.generate_content(
+                    model=model_name,
+                    contents=prompt,
+                    config=types.GenerateContentConfig(
+                        system_instruction=SYSTEM_INSTRUCTION,
+                        response_mime_type="application/json",
+                        response_json_schema=schema_model.model_json_schema(),
+                        temperature=0.1,
+                    ),
+                )
+                raw_text = (response.text or "").strip()
+                if not raw_text:
+                    raise AIServiceUnavailableError("Gemini API returned an empty response.")
+                return json.loads(raw_text)
+            except AIServiceUnavailableError:
+                raise
+            except Exception as exc:
+                last_exc = exc
+                msg = str(exc)
+                if "503" in msg or "UNAVAILABLE" in msg or "429" in msg:
+                    time.sleep(2 * (attempt + 1))
+                    continue
+                raise AIServiceUnavailableError(f"Gemini API request failed: {exc}") from exc
 
-        raise AIServiceUnavailableError(f"Gemini API request failed: {last_exc}") from last_exc
-
-    # OpenAI-compatible provider
-    url = settings.openai_base_url.rstrip("/") + "/chat/completions"
-    headers = {
-        "Authorization": f"Bearer {settings.openai_api_key}",
-        "Content-Type": "application/json",
-    }
-    schema_json = json.dumps(schema_model.model_json_schema())
-    payload = {
-        "model": settings.openai_model,
-        "temperature": 0.1,
-        "response_format": {"type": "json_object"},
-        "messages": [
-            {
-                "role": "system",
-                "content": SYSTEM_INSTRUCTION + f"\nOutput JSON conforming to schema:\n{schema_json}",
-            },
-            {"role": "user", "content": prompt},
-        ],
-    }
-    try:
-        with httpx.Client(timeout=120.0) as http:
-            resp = http.post(url, headers=headers, json=payload)
-            resp.raise_for_status()
-            data = resp.json()
-            content = data["choices"][0]["message"]["content"]
-            return json.loads(content)
-    except Exception as exc:
-        raise AIServiceUnavailableError(f"OpenAI-compatible API request failed: {exc}") from exc
+    raise AIServiceUnavailableError(f"Gemini API request failed: {last_exc}") from last_exc
 
 
 def analyze_contract_with_ai(

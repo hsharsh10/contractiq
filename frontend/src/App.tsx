@@ -190,9 +190,10 @@ export function App() {
                 <code className="bg-amber-100 px-1.5 py-0.5 rounded font-mono">
                   GEMINI_API_KEY
                 </code>{' '}
-                (or switch <code className="bg-amber-100 px-1.5 py-0.5 rounded font-mono">AI_PROVIDER=openai_compatible</code>) in{' '}
+                in{' '}
                 <code className="bg-amber-100 px-1.5 py-0.5 rounded font-mono">backend/.env</code>{' '}
-                and restart the backend server to enable live contract analysis.
+                (or your Render environment variables) and restart the backend server to enable live
+                contract analysis.
               </p>
             </div>
           </div>
