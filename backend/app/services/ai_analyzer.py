@@ -123,18 +123,32 @@ def call_structured_llm(
     candidate_models = list(dict.fromkeys(m for m in fallback_chain if m))
 
     last_exc: Exception | None = None
+    schema_dict = schema_model.model_json_schema()
     for model_name in candidate_models:
-        for attempt in range(2):
+        use_schema_config = True
+        for attempt in range(3):
             try:
-                response = client.models.generate_content(
-                    model=model_name,
-                    contents=prompt,
-                    config=types.GenerateContentConfig(
+                if use_schema_config:
+                    config = types.GenerateContentConfig(
                         system_instruction=SYSTEM_INSTRUCTION,
                         response_mime_type="application/json",
-                        response_json_schema=schema_model.model_json_schema(),
+                        response_json_schema=schema_dict,
                         temperature=0.1,
-                    ),
+                    )
+                    contents = prompt
+                else:
+                    config = types.GenerateContentConfig(
+                        system_instruction=SYSTEM_INSTRUCTION
+                        + f"\n\nReturn strictly valid JSON matching this JSON Schema:\n{json.dumps(schema_dict)}",
+                        response_mime_type="application/json",
+                        temperature=0.1,
+                    )
+                    contents = prompt
+
+                response = client.models.generate_content(
+                    model=model_name,
+                    contents=contents,
+                    config=config,
                 )
                 raw_text = (response.text or "").strip()
                 if not raw_text:
@@ -145,6 +159,11 @@ def call_structured_llm(
             except Exception as exc:
                 last_exc = exc
                 msg = str(exc)
+                if ("400" in msg or "INVALID_ARGUMENT" in msg) and use_schema_config:
+                    # Some Gemini models reject complex Pydantic JSON schemas (e.g. additionalProperties);
+                    # retry with response_mime_type="application/json" and schema in system_instruction.
+                    use_schema_config = False
+                    continue
                 if "503" in msg or "UNAVAILABLE" in msg or "429" in msg:
                     time.sleep(2 * (attempt + 1))
                     continue
