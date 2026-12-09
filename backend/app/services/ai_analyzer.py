@@ -112,12 +112,13 @@ def call_structured_llm(
     from google import genai
     from google.genai import types
 
-    client = genai.Client(api_key=settings.gemini_api_key)
+    client = genai.Client(
+        api_key=settings.gemini_api_key,
+        http_options={"timeout": 60000},
+    )
     fallback_chain = [
         settings.gemini_model,
-        "gemini-4-argon",
         "gemini-3.5-flash-lite",
-        "gemini-3.1-flash-lite",
     ]
     # Deduplicate while preserving order
     candidate_models = list(dict.fromkeys(m for m in fallback_chain if m))
@@ -126,7 +127,7 @@ def call_structured_llm(
     schema_dict = schema_model.model_json_schema()
     for model_name in candidate_models:
         use_schema_config = True
-        for attempt in range(3):
+        for attempt in range(2):
             try:
                 if use_schema_config:
                     config = types.GenerateContentConfig(

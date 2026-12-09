@@ -47,11 +47,25 @@ export const api = {
     if (checklist && checklist.length > 0) {
       form.append('checklist_json', JSON.stringify(checklist));
     }
-    const res = await fetch(`${API_BASE}/contracts/analyze`, {
-      method: 'POST',
-      body: form,
-    });
-    return handleResponse<ContractAnalysisResponse>(res);
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), 150000);
+    try {
+      const res = await fetch(`${API_BASE}/contracts/analyze`, {
+        method: 'POST',
+        body: form,
+        signal: controller.signal,
+      });
+      return await handleResponse<ContractAnalysisResponse>(res);
+    } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') {
+        throw new Error(
+          'Analysis timed out after 150 seconds. If the document is a large scanned PDF or Render was waking up, please retry.'
+        );
+      }
+      throw err;
+    } finally {
+      window.clearTimeout(timer);
+    }
   },
 
   async verifyFinding(
