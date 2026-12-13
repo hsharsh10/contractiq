@@ -89,7 +89,7 @@ Tasks:
 1. Extract `key_information` with exact section_reference and page_number for each field (or null if genuinely absent).
 2. Generate `summary` in clear, plain business language.
 3. Identify all material `risk_findings` (covering unlimited liability, unfair termination, one-sided obligations, ambiguous language, unfavourable payment terms, missing confidentiality, missing indemnification, automatic renewal risks, unclear dispute resolution, unusual penalties). Assign severity: Critical, High, Medium, or Low. Provide verbatim `original_clause`, exact `page_number`, `section_heading`, `clause_number`, `ai_explanation`, `business_impact`, `recommended_action`, `suggested_replacement_clause`, `evidence_confidence` (High/Medium/Low), and `fact_vs_interpretation`.
-4. Extract key `clauses` (8 to 20 most important clauses) with `original_clause`, `category`, `risk_level`, `explanation`, and `suggested_revised_wording`.
+4. Extract key `clauses` (5 to 10 most important clauses) with `original_clause`, `category`, `risk_level`, concise `explanation`, and `suggested_revised_wording`.
 5. Evaluate every item in the Business Review Checklist into `compliance_checklist` with status (`Present`, `Missing`, `Incomplete`, `Ambiguous`), `checked_scope`, `evidence_reference`, and `notes`.
 6. Compute `overall_risk` (0-100 score, `risk_tier`, `contributing_factors`, `summary_rationale`).
 
@@ -114,11 +114,12 @@ def call_structured_llm(
 
     client = genai.Client(
         api_key=settings.gemini_api_key,
-        http_options={"timeout": 60000},
+        http_options={"timeout": 45000},
     )
     fallback_chain = [
         settings.gemini_model,
         "gemini-3.5-flash-lite",
+        "gemini-3.1-flash-lite",
     ]
     # Deduplicate while preserving order
     candidate_models = list(dict.fromkeys(m for m in fallback_chain if m))
@@ -161,8 +162,6 @@ def call_structured_llm(
                 last_exc = exc
                 msg = str(exc)
                 if ("400" in msg or "INVALID_ARGUMENT" in msg) and use_schema_config:
-                    # Some Gemini models reject complex Pydantic JSON schemas (e.g. additionalProperties);
-                    # retry with response_mime_type="application/json" and schema in system_instruction.
                     use_schema_config = False
                     continue
                 if (
@@ -172,9 +171,10 @@ def call_structured_llm(
                     or "DEADLINE_EXCEEDED" in msg
                     or "429" in msg
                     or "timeout" in msg.lower()
+                    or "timed out" in msg.lower()
                 ):
-                    time.sleep(2 * (attempt + 1))
-                    continue
+                    # Move immediately to next fallback model on timeout/overload
+                    break
                 raise AIServiceUnavailableError(f"Gemini API request failed: {exc}") from exc
 
     raise AIServiceUnavailableError(f"Gemini API request failed: {last_exc}") from last_exc
