@@ -165,7 +165,14 @@ def call_structured_llm(
                     # retry with response_mime_type="application/json" and schema in system_instruction.
                     use_schema_config = False
                     continue
-                if "503" in msg or "UNAVAILABLE" in msg or "429" in msg:
+                if (
+                    "503" in msg
+                    or "UNAVAILABLE" in msg
+                    or "504" in msg
+                    or "DEADLINE_EXCEEDED" in msg
+                    or "429" in msg
+                    or "timeout" in msg.lower()
+                ):
                     time.sleep(2 * (attempt + 1))
                     continue
                 raise AIServiceUnavailableError(f"Gemini API request failed: {exc}") from exc
