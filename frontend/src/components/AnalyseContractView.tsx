@@ -15,6 +15,7 @@ import {
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from 'recharts';
 import { api } from '../api/client';
 import type { ContractAnalysisResponse, HealthStatus, RiskSeverity } from '../types/contract';
+import { AnalyzingMemeLoader } from './AnalyzingMemeLoader';
 import { DocumentIntelligenceView } from './DocumentIntelligenceView';
 import { ChecklistBadge, SeverityBadge } from './SeverityBadge';
 
@@ -238,6 +239,8 @@ export const AnalyseContractView: React.FC<Props> = ({
             </div>
           </div>
         )}
+
+        <AnalyzingMemeLoader isAnalyzing={isAnalyzing} filename={selectedFile?.name} />
 
         <div className="mt-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <p className="text-xs text-slate-500">
