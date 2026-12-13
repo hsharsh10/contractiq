@@ -70,6 +70,15 @@ export function App() {
     refreshSessionData();
   }, [refreshSessionData]);
 
+  // Auto-retry while backend is waking up (e.g., Render free-tier cold start)
+  useEffect(() => {
+    if (health !== null) return;
+    const timer = window.setInterval(() => {
+      refreshSessionData();
+    }, 4000);
+    return () => window.clearInterval(timer);
+  }, [health, refreshSessionData]);
+
   const handleAnalysisComplete = async (analysis: ContractAnalysisResponse) => {
     setActiveAnalysis(analysis);
     await refreshSessionData();
@@ -138,16 +147,26 @@ export function App() {
         <div className="p-4 border-t border-slate-800/80 text-[11px] text-slate-400 space-y-1.5 hidden lg:block">
           <div className="flex items-center justify-between">
             <span>AI Provider</span>
-            <span className="text-slate-200 font-mono">{health?.ai_provider ?? '—'}</span>
+            <span className="text-slate-200 font-mono">
+              {health ? health.ai_provider : 'gemini'}
+            </span>
           </div>
           <div className="flex items-center justify-between">
             <span>Status</span>
             <span
               className={`font-semibold ${
-                health?.ai_configured ? 'text-emerald-400' : 'text-amber-400'
+                health === null
+                  ? 'text-sky-400'
+                  : health.ai_configured
+                  ? 'text-emerald-400'
+                  : 'text-amber-400'
               }`}
             >
-              {health?.ai_configured ? 'Connected' : 'Key Required'}
+              {health === null
+                ? 'Waking up...'
+                : health.ai_configured
+                ? 'Connected'
+                : 'Key Required'}
             </span>
           </div>
           <div className="text-[10px] text-slate-500 pt-1">
